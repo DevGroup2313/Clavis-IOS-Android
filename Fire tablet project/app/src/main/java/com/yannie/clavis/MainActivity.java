@@ -48,6 +48,9 @@ public class MainActivity extends Activity {
         s.setSupportMultipleWindows(false);
         s.setTextZoom(100);
         web.setBackgroundColor(Color.parseColor("#f5f2ea"));
+        // the owner's rule for every app in the family: no scroll bar is ever drawn; everything still scrolls
+        web.setVerticalScrollBarEnabled(false);
+        web.setHorizontalScrollBarEnabled(false);
         web.addJavascriptInterface(new Bridge(), "CarpeNative");
         web.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -130,7 +133,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String appInfo() {
-            return "{\"app\":\"Clavis\",\"build\":\"101\",\"shell\":\"android\"}";
+            return "{\"app\":\"Clavis\",\"build\":\"102\",\"shell\":\"android\"}";
         }
     }
 
