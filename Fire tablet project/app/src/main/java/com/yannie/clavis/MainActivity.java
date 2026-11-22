@@ -47,7 +47,7 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(false);
         s.setSupportMultipleWindows(false);
         s.setTextZoom(100);
-        web.setBackgroundColor(Color.parseColor("#f5f2ea"));
+        web.setBackgroundColor(Color.parseColor("#fbfaf5"));
         // the owner's rule for every app in the family: no scroll bar is ever drawn; everything still scrolls
         web.setVerticalScrollBarEnabled(false);
         web.setHorizontalScrollBarEnabled(false);
@@ -195,7 +195,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String appInfo() {
-            return "{\"app\":\"Clavis\",\"build\":\"108\",\"shell\":\"android\"}";
+            return "{\"app\":\"Clavis\",\"build\":\"109\",\"shell\":\"android\"}";
         }
     }
 
