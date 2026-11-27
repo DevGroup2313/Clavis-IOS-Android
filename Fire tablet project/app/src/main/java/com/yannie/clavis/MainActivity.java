@@ -202,7 +202,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String appInfo() {
-            return "{\"app\":\"Clavis\",\"build\":\"128\",\"shell\":\"android\"}";
+            return "{\"app\":\"Clavis\",\"build\":\"129\",\"shell\":\"android\"}";
         }
     }
 
