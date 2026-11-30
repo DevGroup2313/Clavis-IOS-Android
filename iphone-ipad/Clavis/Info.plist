@@ -17,9 +17,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>162</string>
+	<string>163</string>
 	<key>CFBundleVersion</key>
-	<string>162</string>
+	<string>163</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Scriba writes what you say. What it hears stays on this device.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
