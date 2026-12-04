@@ -12,7 +12,7 @@ android {
         targetSdk 34
         // a new build always installs over the one before (it counts minutes since 1 January 2025), keeping your library
         versionCode ((int) ((System.currentTimeMillis() - 1735689600000L) / 60000L))
-        versionName '180'
+        versionName '181'
     }
     signingConfigs {
         app {
