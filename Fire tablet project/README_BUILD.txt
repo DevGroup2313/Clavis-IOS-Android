@@ -14,5 +14,5 @@ appuyez sur Installer. Pour désinstaller : maintenez le sceau appuyé, puis Dé
 
 HOW IT IS MADE. A web view holds the page the app carries (app/src/main/assets/clavis.html), served from the app at
 https://appassets.androidplatform.net, so the library persists on the tablet. GitHub builds it with Gradle 8.7
-(.github/workflows/clavis-apk.yml). The app is signed with app/app.keystore, the same key every time, so updates
-install over each other.
+(.github/workflows/clavis-apk.yml). The app is signed with the same key every time, so updates install over each
+other; the key is never among this project's files (SIGNING.txt says where it comes from).
