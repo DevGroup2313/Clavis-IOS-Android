@@ -1,6 +1,16 @@
 import UIKit
 import WebKit
 
+
+/* build 224: the app's own words in the language the page is shown in, in this order; a line a language lacks is said in English */
+enum ShellWords {
+    static let langs = ["en", "fr", "ht", "es", "pt", "it", "nl", "de"]
+    static func say(_ lang: String, _ w: [String]) -> String {
+        let i = langs.firstIndex(of: lang) ?? 0
+        return i < w.count ? w[i] : w[0]
+    }
+}
+
 /* The desk is the bundled clavis.html, served from the app's own bundle at a
    fixed app scheme (ShellSchemeHandler.swift): a stable origin whose storage
    persists on the device, no network, no browser, ever.
@@ -99,7 +109,12 @@ final class DeskViewController: UIViewController, WKNavigationDelegate, WKUIDele
     override func viewDidLoad() {
         super.viewDidLoad()
         webView.load(URLRequest(url: DeskViewController.entryURL))
+        NotificationCenter.default.addObserver(self, selector: #selector(cameBack),
+                                               name: UIApplication.didBecomeActiveNotification, object: nil)
     }
+
+    /// build 224: Iter may have been installed, or removed, while Clavis was away
+    @objc private func cameBack() { tellIter() }
 
     override var preferredStatusBarStyle: UIStatusBarStyle {
         return lightTop ? .darkContent : .lightContent
@@ -130,7 +145,13 @@ final class DeskViewController: UIViewController, WKNavigationDelegate, WKUIDele
       var pages = function (mode) {
         try { window.webkit.messageHandlers.shellBrowse.postMessage({ pages: String(mode || 'clavis') }); } catch (e) {}
       };
-      window.CarpeNative = { saveFile: send, browse: browse, browsePrivate: browsePrivate, canPrivate: canPrivate, pages: pages };
+      var iterHere = function () { return window.__iterHere === true; };
+      var iterOpen = function (cc) {
+        cc = String(cc || '').toUpperCase(); if (!/^[A-Z]{2}$/.test(cc) || !iterHere()) return false;
+        try { window.webkit.messageHandlers.shellBrowse.postMessage({ iter: cc }); return true; } catch (e) { return false; }
+      };
+      window.CarpeNative = { saveFile: send, browse: browse, browsePrivate: browsePrivate, canPrivate: canPrivate, pages: pages,
+        iterHere: iterHere, iterOpen: iterOpen };
       window.InkwellNative = window.InkwellNative || { saveFile: send };
       window.pywebview = window.pywebview || {};
       window.pywebview.api = window.pywebview.api || {};
@@ -229,7 +250,8 @@ final class DeskViewController: UIViewController, WKNavigationDelegate, WKUIDele
         case "shellBrowse":
             guard let body = message.body as? [String: Any] else { return }
             if let mode = body["pages"] as? String { pagesInside = mode != "outside" }
-            if let lang = body["lang"] as? String, ["en", "fr", "ht"].contains(lang) { pageLang = lang }
+            if let code = body["iter"] as? String { openIter(code) }
+            if let lang = body["lang"] as? String, ShellWords.langs.contains(lang) { pageLang = lang }
             if let text = body["url"] as? String, let url = URL(string: text),
                let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme) {
                 openPage(url, isPrivate: (body["private"] as? Bool) ?? false)
@@ -237,6 +259,20 @@ final class DeskViewController: UIViewController, WKNavigationDelegate, WKUIDele
         default:
             break
         }
+    }
+
+    /* build 224: Iter, the VPN app, where it is on this device: Travel's key opens it at a country (two letters, nothing else), and it
+       connects only when a person presses its globe. Without Iter Travel shows no key. Info.plist names its links
+       (LSApplicationQueriesSchemes), or the system would always answer no. */
+    private func tellIter() {
+        guard let link = URL(string: "iter:US") else { return }
+        let here = UIApplication.shared.canOpenURL(link)
+        webView.evaluateJavaScript("window.__iterHere = \(here);", completionHandler: nil)
+    }
+
+    private func openIter(_ code: String) {
+        guard code.range(of: "^[A-Z]{2}$", options: .regularExpression) != nil, let link = URL(string: "iter:" + code) else { return }
+        UIApplication.shared.open(link, options: [:], completionHandler: nil)
     }
 
     /// "rgb(r,g,b)" from the page -> a colour; nil if it is not one
@@ -327,7 +363,9 @@ final class DeskViewController: UIViewController, WKNavigationDelegate, WKUIDele
 
     func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
         downloadTargets.removeValue(forKey: ObjectIdentifier(download))
-        showMessage("The file could not be saved: \(error.localizedDescription)")
+        showMessage(ShellWords.say(pageLang, ["The file could not be saved: ", "Le fichier n’a pas pu être enregistré : ", "Fichye a pa t ka anrejistre: ",
+                                              "No se ha podido guardar el archivo: ", "Não foi possível salvar o arquivo: ", "Non è stato possibile salvare il file: ",
+                                              "Het bestand kon niet worden opgeslagen: ", "Die Datei konnte nicht gespeichert werden: "]) + error.localizedDescription)
     }
 
     /// A link that asks for a new window opens in Clavis's own browser (build 139), or Safari if Display says so.
@@ -367,6 +405,7 @@ final class DeskViewController: UIViewController, WKNavigationDelegate, WKUIDele
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        tellIter()
         if DeskViewController.pageTest && !pageTestSent {
             pageTestSent = true
             webView.evaluateJavaScript(DeskViewController.pageTestJS, completionHandler: nil)
@@ -467,8 +506,8 @@ final class BrowserViewController: UIViewController, WKNavigationDelegate, WKUID
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
-    private func words(_ en: String, _ fr: String, _ ht: String) -> String {
-        return lang == "fr" ? fr : (lang == "ht" ? ht : en)
+    private func words(_ w: String...) -> String {
+        return ShellWords.say(lang, w)
     }
 
     func load(_ url: URL) {
@@ -479,7 +518,7 @@ final class BrowserViewController: UIViewController, WKNavigationDelegate, WKUID
     /* build 208: the Private capsule before the title */
     private func privateMark() -> UIView {
         let label = UILabel()
-        label.text = words("Private", "Privé", "Prive")
+        label.text = words("Private", "Privé", "Prive", "Privada", "Privada", "Privata", "Privé", "Privat")
         label.font = UIFont.systemFont(ofSize: 12, weight: .semibold)
         label.textColor = BrowserViewController.ink
         label.translatesAutoresizingMaskIntoConstraints = false
@@ -498,7 +537,9 @@ final class BrowserViewController: UIViewController, WKNavigationDelegate, WKUID
         box.setContentHuggingPriority(.required, for: .horizontal)
         box.isAccessibilityElement = true
         box.accessibilityLabel = words("Private: nothing of this page is kept", "Privé : rien de cette page n’est gardé",
-                                       "Prive: anyen nan paj sa a pa kenbe")
+                                       "Prive: anyen nan paj sa a pa kenbe", "Privada: no se guarda nada de esta página",
+                                       "Privada: nada desta página é guardado", "Privata: di questa pagina non si conserva nulla",
+                                       "Privé: van deze pagina wordt niets bewaard", "Privat: Von dieser Seite wird nichts aufbewahrt")
         return box
     }
 
@@ -528,12 +569,13 @@ final class BrowserViewController: UIViewController, WKNavigationDelegate, WKUID
         webView.allowsBackForwardNavigationGestures = true
         webView.translatesAutoresizingMaskIntoConstraints = false
 
-        let done = key("xmark", words("Done", "Terminé", "Fini"), #selector(closeTapped))
-        backButton = key("chevron.left", words("Back", "Retour", "Retou"), #selector(backTapped))
-        forwardButton = key("chevron.right", words("Forward", "Avancer", "Avanse"), #selector(forwardTapped))
-        let reload = key("arrow.clockwise", words("Reload", "Actualiser", "Rechaje"), #selector(reloadTapped))
-        shareButton = key("square.and.arrow.up", words("Share", "Partager", "Pataje"), #selector(shareTapped))
-        let safari = key("safari", words("Open in Safari", "Ouvrir dans Safari", "Louvri l nan Safari"), #selector(safariTapped))
+        let done = key("xmark", words("Done", "Terminé", "Fini", "Hecho", "Concluído", "Fine", "Gereed", "Fertig"), #selector(closeTapped))
+        backButton = key("chevron.left", words("Back", "Retour", "Retou", "Atrás", "Voltar", "Indietro", "Terug", "Zurück"), #selector(backTapped))
+        forwardButton = key("chevron.right", words("Forward", "Avancer", "Avanse", "Adelante", "Avançar", "Avanti", "Vooruit", "Vorwärts"), #selector(forwardTapped))
+        let reload = key("arrow.clockwise", words("Reload", "Actualiser", "Rechaje", "Volver a cargar", "Recarregar", "Ricarica", "Opnieuw laden", "Neu laden"), #selector(reloadTapped))
+        shareButton = key("square.and.arrow.up", words("Share", "Partager", "Pataje", "Compartir", "Compartilhar", "Condividi", "Delen", "Teilen"), #selector(shareTapped))
+        let safari = key("safari", words("Open in Safari", "Ouvrir dans Safari", "Louvri l nan Safari", "Abrir en Safari", "Abrir no Safari",
+                                         "Apri in Safari", "In Safari openen", "In Safari öffnen"), #selector(safariTapped))
 
         titleLabel.font = UIFont(name: "Georgia", size: 16) ?? UIFont.systemFont(ofSize: 16)
         titleLabel.textColor = BrowserViewController.ink
@@ -653,7 +695,7 @@ final class BrowserViewController: UIViewController, WKNavigationDelegate, WKUID
     func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
         let alert = UIAlertController(title: webView.url?.host, message: message, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: words("Cancel", "Annuler", "Anile"), style: .cancel) { _ in completionHandler(false) })
+        alert.addAction(UIAlertAction(title: words("Cancel", "Annuler", "Anile", "Cancelar", "Cancelar", "Annulla", "Annuleren", "Abbrechen"), style: .cancel) { _ in completionHandler(false) })
         alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler(true) })
         present(alert, animated: true)
     }
